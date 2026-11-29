@@ -81,7 +81,7 @@ const BR=[
 ['Sosial Kultural','Kerukunan','Siswa dari latar belakang berbeda mengalami diskriminasi dalam kegiatan sekolah.',['Menganggapnya hal biasa','Mendorong sekolah menegakkan aturan antidiskriminasi, mendidik warga sekolah, dan memantau penerapannya','Memindahkan siswa korban','Menunggu laporan resmi'],'B','Sekolah harus inklusif dan aman bagi semua siswa.','Paket C','Mudah']
 ].map((q,i)=>({id:'b'+(i+1),g:q[0],sub:q[1],text:q[2],opts:q[3],ans:q[4],exp:q[5],pk:q[6],lv:q[7]}));
 
-let db=load('cat_db',null)||{q:SEED,res:[],set:{dur:120,n:50,wT:70,wM:25,wS:5,exp:true,shuf:true},pass:''};
+let db=load('cat_db',null)||{q:SEED,res:[],set:{dur:120,n:50,wT:70,wM:25,wS:5,exp:true,shuf:true,sho:true},pass:''};
 function mig(){if(!db.bi){db.q.forEach(q=>{if(!q.pk&&/^q([1-9]|1[0-2])$/.test(q.id))q.pk='Paket A'});db.q=db.q.concat(BR.filter(b=>!db.q.some(q=>q.id===b.id)));db.bi=1;persist()}}
 let S=load('cat_sess',null); let view=S?'exam':'home'; let adm=false,tab='hasil',last=null,timer=null;
 const persist=()=>save('cat_db',db), sess=()=>save('cat_sess',S);
@@ -107,14 +107,15 @@ function start(){const n=$('#n').value.trim(),no=$('#no').value.trim(),i=$('#in'
  const pool=db.q.filter(q=>(!$('#pk').value||q.pk===$('#pk').value)&&(!$('#lv').value||q.lv===$('#lv').value));
  if(!pool.length)return alert('Tidak ada soal untuk pilihan paket dan tingkat tersebut.');
  let ids=pool.map(q=>q.id); if(db.set.shuf)ids=shuffle(ids); ids=ids.slice(0,db.set.n);
- S={p:{n,no,i},ids,ans:{},fl:{},idx:0,t0:Date.now(),end:Date.now()+Math.max(1,Math.round(db.set.dur*Math.min(1,ids.length/(db.set.n||50))))*60000};sess();view='exam';render()}
+ const om={};ids.forEach(id=>{const q=db.q.find(x=>x.id===id),ix=q.opts.map((_,k)=>k);om[id]=db.set.sho!==false?shuffle(ix):ix});
+ S={p:{n,no,i},ids,om,ans:{},fl:{},idx:0,t0:Date.now(),end:Date.now()+Math.max(1,Math.round(db.set.dur*Math.min(1,ids.length/(db.set.n||50))))*60000};sess();view='exam';render()}
 
 function exam(a){const Q=id=>db.q.find(q=>q.id===id);const id=S.ids[S.idx],q=Q(id);
  if(!q){S=null;sess();view='home';return render()}
- const L='ABCD';
+ const L='ABCDE',ord=(S.om&&S.om[id])||q.opts.map((_,k)=>k);
  a.innerHTML=`<div class="hd row sp"><div><b>${esc(S.p.n)}</b><div style="font-size:12px;opacity:.8">${esc(S.p.no)}</div></div><div class="tm" id="tm"></div></div>
 <div class="w lay"><div><div class="card"><div class="row sp"><span class="tag">Soal ${S.idx+1} / ${S.ids.length}</span><span class="tag">${esc(q.g)} · ${esc(q.sub)}</span></div>
-<p style="margin:14px 0">${esc(q.text)}</p>${q.opts.map((o,i)=>`<button class="opt ${S.ans[id]===L[i]?'s':''}" onclick="pick('${L[i]}')"><b>${L[i]}.</b> ${esc(o)}</button>`).join('')}
+<p style="margin:14px 0">${esc(q.text)}</p>${ord.map((oi,i)=>`<button class="opt ${S.ans[id]===L[oi]?'s':''}" onclick="pick('${L[oi]}')"><b>${L[i]}.</b> ${esc(q.opts[oi])}</button>`).join('')}
 <div class="row sp nv" style="margin-top:12px"><button onclick="go(-1)">Sebelumnya</button><button onclick="flag()">${S.fl[id]?'Hapus tanda ragu':'Tandai ragu-ragu'}</button>
 ${S.idx<S.ids.length-1?'<button class="p" onclick="go(1)">Berikutnya</button>':'<button class="p" onclick="finish(true)">Selesai</button>'}</div></div></div>
 <div class="card"><h2>Navigasi</h2><div class="grid">${S.ids.map((x,i)=>`<button class="${S.ans[x]?'a':''} ${S.fl[x]?'f':''} ${i===S.idx?'c':''}" onclick="S.idx=${i};sess();render()">${i+1}</button>`).join('')}</div>
@@ -133,15 +134,15 @@ function finish(ask){const un=S.ids.length-Object.keys(S.ans).length;
  const W={Teknis:db.set.wT,Manajerial:db.set.wM,'Sosial Kultural':db.set.wS};let tw=0,sum=0;const sc={};
  G.forEach(g=>{sc[g]=st[g].t?Math.round(st[g].c/st[g].t*1000)/10:null;if(st[g].t){tw+=W[g];sum+=W[g]*st[g].c/st[g].t}});
  const fin=tw?Math.round(sum/tw*1000)/10:0;
- last={id:'r'+Date.now(),p:S.p,ids:S.ids,ans:S.ans,total:S.ids.length,c,w,u,sc,fin,cat:cat(fin),dur:Math.round((Date.now()-S.t0)/1000),at:new Date().toISOString()};
+ last={id:'r'+Date.now(),p:S.p,ids:S.ids,om:S.om,ans:S.ans,total:S.ids.length,c,w,u,sc,fin,cat:cat(fin),dur:Math.round((Date.now()-S.t0)/1000),at:new Date().toISOString()};
  db.res.push(last);persist();S=null;sess();view='result';render()}
 
-function result(a){const r=last;if(!r){view='home';return render()}const L='ABCD';
+function result(a){const r=last;if(!r){view='home';return render()}const L='ABCDE';
  a.innerHTML=`<div class="w"><div class="card" style="text-align:center"><div class="mu">${esc(r.p.n)} · ${esc(r.p.no)}</div><div class="big">${r.fin}</div><div><b>${r.cat}</b></div>
 <p class="mu">Benar ${r.c} · Salah ${r.w} · Kosong ${r.u} · Waktu ${fmt(r.dur)}</p></div>
 <div class="card"><h2>Skor per kompetensi</h2>${G.map(g=>`<div class="row sp"><span>${g}</span><b>${r.sc[g]==null?'-':r.sc[g]+'%'}</b></div><div class="bar"><i style="width:${r.sc[g]||0}%"></i></div><br>`).join('')}</div>
 <div class="card"><h2>Pembahasan</h2>${r.ids.map((id,n)=>{const q=db.q.find(x=>x.id===id);if(!q)return'';const a2=r.ans[id];return `<div style="margin-bottom:16px"><b>${n+1}. ${esc(q.text)}</b><span class="tag">${esc(q.g)}</span>
-${q.opts.map((o,i)=>`<div class="opt ${L[i]===q.ans?'ok':a2===L[i]?'bad':''}" style="margin:4px 0">${L[i]}. ${esc(o)}${L[i]===a2?' (jawaban Anda)':''}</div>`).join('')}${db.set.exp?`<p class="mu">${esc(q.exp)}</p>`:''}</div>`}).join('')}</div>
+${((r.om&&r.om[id])||q.opts.map((_,k)=>k)).map((oi,i)=>`<div class="opt ${L[oi]===q.ans?'ok':a2===L[oi]?'bad':''}" style="margin:4px 0">${L[i]}. ${esc(q.opts[oi])}${L[oi]===a2?' (jawaban Anda)':''}${L[oi]===q.ans?' (kunci)':''}</div>`).join('')}${db.set.exp?`<p class="mu">${esc(q.exp)}</p>`:''}</div>`}).join('')}</div>
 <button class="p" onclick="view='home';render()">Kembali ke Beranda</button> <button onclick="print()">Cetak / PDF</button></div>`}
 
 function admin(a){
@@ -149,12 +150,12 @@ function admin(a){
  <div class="row"><button class="p" onclick="alogin()">${db.pass?'Masuk':'Tetapkan & Masuk'}</button><button onclick="view='home';render()">Kembali</button></div></div></div>`;return}
  const tabs=['hasil','soal','pengaturan','cadangan'];let body='';
  if(tab==='hasil')body=`<div class="sc"><table><tr><th>Peserta</th><th>No</th><th>Skor</th><th>Kategori</th><th>Waktu</th></tr>${db.res.map(r=>`<tr><td>${esc(r.p.n)}</td><td>${esc(r.p.no)}</td><td>${r.fin}</td><td>${r.cat}</td><td>${new Date(r.at).toLocaleString('id-ID')}</td></tr>`).join('')||'<tr><td colspan=5 class="mu">Belum ada hasil.</td></tr>'}</table></div><br><button onclick="csv()">Ekspor CSV</button> <button class="d" onclick="if(confirm('Hapus semua hasil?')){db.res=[];persist();render()}">Hapus hasil</button>`;
- if(tab==='soal')body=`<h2>Impor dari Word (.docx)</h2><p class="mu">Format yang dibaca: butir "Soal N." dengan opsi A sampai D, tabel Kunci Jawaban (No, Kunci, Kelompok, Kompetensi, Tingkat), dan bagian Pembahasan, seperti Paket A. Satu berkas boleh berisi beberapa paket jika tiap paket diawali judul "Paket A", "Paket B", dst. Kunci juga bisa ditulis "Kunci: B" di bawah tiap soal.</p><select id="im"><option value="add">Tambahkan ke bank soal</option><option value="rep">Ganti seluruh bank soal</option></select><select id="ipk"><option value="">Masukkan ke paket: sesuai judul berkas / tanya saya</option>${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</select><input type="file" accept=".docx" onchange="impw(this.files[0]).finally(()=>{this.value=''})"><div id="imr" class="mu"></div><hr style="border:0;border-top:1px solid var(--bd);margin:18px 0"><h2>Tambah soal</h2><select id="qg">${G.map(g=>`<option>${g}</option>`).join('')}</select><input id="qs" placeholder="Subkompetensi"><input id="qp" list="pkl" placeholder="Paket (pilih atau ketik paket baru)"><datalist id="pkl">${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</datalist><select id="ql"><option value="">Tingkat kesulitan (opsional)</option><option>Mudah</option><option>Sedang</option><option>Sulit</option></select><textarea id="qt" rows="3" placeholder="Narasi kasus dan pertanyaan"></textarea>
- ${'ABCD'.split('').map(l=>`<input id="o${l}" placeholder="Opsi ${l}">`).join('')}<select id="qa"><option>A</option><option>B</option><option>C</option><option>D</option></select><textarea id="qe" rows="2" placeholder="Pembahasan"></textarea><button class="p" onclick="addq()">Simpan soal</button>
+ if(tab==='soal')body=`<h2>Impor dari Word (.docx)</h2><p class="mu">Format yang dibaca: butir "Soal N." dengan opsi A sampai D (opsi E boleh ada), tabel Kunci Jawaban (No, Kunci, Kelompok, Kompetensi, Tingkat), dan bagian Pembahasan, seperti Paket A. Satu berkas boleh berisi beberapa paket jika tiap paket diawali judul "Paket A", "Paket B", dst. Kunci juga bisa ditulis "Kunci: B" di bawah tiap soal.</p><select id="im"><option value="add">Tambahkan ke bank soal</option><option value="rep">Ganti seluruh bank soal</option></select><select id="ipk"><option value="">Masukkan ke paket: sesuai judul berkas / tanya saya</option>${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</select><input type="file" accept=".docx" onchange="impw(this.files[0]).finally(()=>{this.value=''})"><div id="imr" class="mu"></div><hr style="border:0;border-top:1px solid var(--bd);margin:18px 0"><h2>Tambah soal</h2><select id="qg">${G.map(g=>`<option>${g}</option>`).join('')}</select><input id="qs" placeholder="Subkompetensi"><input id="qp" list="pkl" placeholder="Paket (pilih atau ketik paket baru)"><datalist id="pkl">${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</datalist><select id="ql"><option value="">Tingkat kesulitan (opsional)</option><option>Mudah</option><option>Sedang</option><option>Sulit</option></select><textarea id="qt" rows="3" placeholder="Narasi kasus dan pertanyaan"></textarea>
+ ${'ABCDE'.split('').map(l=>`<input id="o${l}" placeholder="Opsi ${l}${l==='E'?' (opsional)':''}">`).join('')}<select id="qa"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option></select><textarea id="qe" rows="2" placeholder="Pembahasan"></textarea><button class="p" onclick="addq()">Simpan soal</button>
  <h2 style="margin-top:20px">Bank soal (${db.q.length})</h2><p class="mu">${pks().map(p=>esc(p)+': '+db.q.filter(q=>q.pk===p).length).join(' · ')||'Belum ada paket'}</p><div class="sc"><table>${db.q.map(q=>`<tr><td>${esc(q.g)}</td><td>${esc(q.pk||'-')} · ${esc(q.lv||'-')}</td><td>${esc(q.text.slice(0,60))}…</td><td>${q.ans}</td><td><button class="d" onclick="delq('${q.id}')">Hapus</button></td></tr>`).join('')}</table></div>`;
  if(tab==='pengaturan'){const s=db.set;body=`<label>Durasi (menit)<input id="s1" type="number" value="${s.dur}"></label><label>Jumlah soal per ujian<input id="s2" type="number" value="${s.n}"></label>
  <label>Bobot Teknis (%)<input id="s3" type="number" value="${s.wT}"></label><label>Bobot Manajerial (%)<input id="s4" type="number" value="${s.wM}"></label><label>Bobot Sosial Kultural (%)<input id="s5" type="number" value="${s.wS}"></label>
- <label><input type="checkbox" id="s6" ${s.exp?'checked':''} style="width:auto"> Tampilkan pembahasan</label><label><input type="checkbox" id="s7" ${s.shuf?'checked':''} style="width:auto"> Acak soal</label>
+ <label><input type="checkbox" id="s6" ${s.exp?'checked':''} style="width:auto"> Tampilkan pembahasan</label><label><input type="checkbox" id="s7" ${s.shuf?'checked':''} style="width:auto"> Acak soal</label><label><input type="checkbox" id="s8" ${s.sho!==false?'checked':''} style="width:auto"> Acak urutan opsi</label>
  <button class="p" onclick="sets()">Simpan</button> <button onclick="if(confirm('Ganti password admin?')){db.pass='';persist();adm=false;render()}">Reset password</button>`}
  if(tab==='cadangan')body=`<p class="mu">Unduh cadangan JSON seluruh data (soal, hasil, pengaturan) atau pulihkan dari berkas cadangan.</p><button class="p" onclick="bak()">Unduh cadangan</button><br><br><input type="file" accept=".json" onchange="rest(this.files[0])">`;
  a.innerHTML=`<div class="w"><div class="row sp"><h1>Konsol Admin</h1><div class="row"><button onclick="adm=false;view='home';render()">Keluar</button></div></div>
@@ -209,11 +210,11 @@ function parseDocx(text){
 const lvOf=c=>/^C[12]$/.test(c)?'Mudah':c==='C3'?'Sedang':/^C[456]$/.test(c)?'Sulit':'';
  const items=[],warn=[];let found=0;
  qs.forEach(q=>{if(!Object.keys(q.opts).length)return;found++;const k=q.k?{...(key[q.n]||{}),a:q.k}:key[q.n],ki=kisi[q.n]||{};
-  if(!['A','B','C','D'].every(x=>q.opts[x]))return warn.push('Soal '+q.n+': opsi A-D tidak lengkap');
+  if(!['A','B','C','D'].every(x=>q.opts[x]))return warn.push('Soal '+q.n+': opsi A-D tidak lengkap');const ol=q.opts.E?['A','B','C','D','E']:['A','B','C','D'];
   if(!k)return warn.push('Soal '+q.n+': kunci jawaban tidak ditemukan');
-  if(!/^[A-D]$/.test(k.a))return warn.push('Soal '+q.n+': kunci '+k.a+' tidak didukung (hanya A-D)');
+  if(!ol.includes(k.a))return warn.push('Soal '+q.n+': kunci '+k.a+' tidak ada di opsi');
   const g=grp(k.g||ki.g||''),sub=k.c||[ki.c,ki.mt].filter(Boolean).join(' – ')||'-';
-  items.push({g,sub,text:q.text,opts:['A','B','C','D'].map(x=>q.opts[x]),ans:k.a,exp:q.ex||ex[q.n]||k.r||'-',lv:nlv(k.lv)||lvOf(ki.cg)})});
+  items.push({g,sub,text:q.text,opts:ol.map(x=>q.opts[x]),ans:k.a,exp:q.ex||ex[q.n]||k.r||'-',lv:nlv(k.lv)||lvOf(ki.cg)})});
  return{items,warn,found};
 }
 function parseMulti(text){const L=text.split(/\r?\n/),hs=[];
@@ -235,16 +236,17 @@ async function impw(f){const o=$('#imr');if(!f)return;
   if(!confirm(items.length+' dari '+found+' butir terbaca ('+G.map(g=>g+' '+items.filter(i=>i.g===g).length).join(', ')+'). '+(rep?'Bank soal lama akan DIGANTI.':'Soal ditambahkan ke bank soal.')+(warn.length?' Dilewati: '+warn.length+' soal.':'')+' Lanjutkan?'))return;
   db.q=rep?items:db.q.concat(items);persist();const w=warn.slice(0,15).join('\n');render();alert(items.length+' soal berhasil diimpor.'+(w?'\n'+w:''));
  }catch(e){o.textContent='Gagal membaca berkas Word: '+(e&&e.message||e)}}
-function addq(){const g=$('#qg').value,t=$('#qt').value.trim(),o=['A','B','C','D'].map(l=>$('#o'+l).value.trim());
- if(t.length<10||o.some(x=>x.length<2))return alert('Lengkapi narasi dan keempat opsi.');
+function addq(){const g=$('#qg').value,t=$('#qt').value.trim(),o=['A','B','C','D','E'].map(l=>$('#o'+l).value.trim());if(!o[4])o.pop();
+ if(t.length<10||o.some(x=>x.length<2))return alert('Lengkapi narasi dan opsi A sampai D.');
+ if($('#qa').value==='E'&&o.length<5)return alert('Kunci E butuh opsi E.');
  db.q.push({id:'q'+Date.now(),g,sub:$('#qs').value.trim()||'-',text:t,opts:o,ans:$('#qa').value,exp:$('#qe').value.trim()||'-',pk:$('#qp').value.trim(),lv:$('#ql').value});persist();render()}
 function delq(id){if(confirm('Hapus soal ini?')){db.q=db.q.filter(q=>q.id!==id);persist();render()}}
-function sets(){const n=i=>Math.max(0,+$('#s'+i).value||0);db.set={dur:n(1)||120,n:n(2)||50,wT:n(3),wM:n(4),wS:n(5),exp:$('#s6').checked,shuf:$('#s7').checked};persist();alert('Tersimpan.')}
+function sets(){const n=i=>Math.max(0,+$('#s'+i).value||0);db.set={dur:n(1)||120,n:n(2)||50,wT:n(3),wM:n(4),wS:n(5),exp:$('#s6').checked,shuf:$('#s7').checked,sho:$('#s8').checked};persist();alert('Tersimpan.')}
 function dl(name,txt,type){const u=URL.createObjectURL(new Blob([txt],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function csv(){const rows=[['Nama','Nomor','Instansi','Benar','Salah','Kosong','Teknis','Manajerial','Sosial Kultural','Skor','Kategori','Waktu']].concat(db.res.map(r=>[r.p.n,r.p.no,r.p.i,r.c,r.w,r.u,r.sc.Teknis,r.sc.Manajerial,r.sc['Sosial Kultural'],r.fin,r.cat,r.at]));
  dl('hasil-ujian.csv','\ufeff'+rows.map(r=>r.map(v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(',')).join('\n'),'text/csv')}
 function bak(){dl('cadangan-cat.json',JSON.stringify(db),'application/json')}
-function rest(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.q)||!d.set)throw 0;db={q:d.q,res:Array.isArray(d.res)?d.res:[],set:Object.assign({dur:120,n:50,wT:70,wM:25,wS:5,exp:true,shuf:true},d.set),pass:d.pass||'',bi:d.bi};mig();persist();alert('Data dipulihkan.');render()}catch(e){alert('Berkas cadangan tidak valid.')}};r.readAsText(f)}
+function rest(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.q)||!d.set)throw 0;db={q:d.q,res:Array.isArray(d.res)?d.res:[],set:Object.assign({dur:120,n:50,wT:70,wM:25,wS:5,exp:true,shuf:true,sho:true},d.set),pass:d.pass||'',bi:d.bi};mig();persist();alert('Data dipulihkan.');render()}catch(e){alert('Berkas cadangan tidak valid.')}};r.readAsText(f)}
 render();
 </script>
 </body>
