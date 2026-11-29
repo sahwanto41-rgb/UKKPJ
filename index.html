@@ -18,7 +18,7 @@ input,select,textarea,button{font:inherit;color:inherit}
 input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);margin:4px 0 10px}
 button{cursor:pointer;border:1px solid var(--bd);background:var(--card);padding:9px 14px;border-radius:10px}
 button.p{background:var(--pr);color:#fff;border-color:var(--pr)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.p{color:#0b1220}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.p{color:#0b1220}:root:not([data-theme="light"]) .grid .a{color:#0b1220}}
 button.d{color:var(--er)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}
 .hd{background:var(--pr);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:5;padding-top:calc(12px + env(safe-area-inset-top,0px))}
@@ -45,12 +45,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px;borde
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js';document.head.appendChild(s)"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let warned=0;const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){if(!warned++)alert('Penyimpanan peramban penuh/diblokir, data tidak tersimpan. Unduh cadangan segera.')}};
 const G=['Teknis','Manajerial','Sosial Kultural'];
 const SEED=[
 ['Teknis','Supervisi akademik','Seorang pengawas menemukan guru binaan menyusun RPP salin-tempel tanpa menyesuaikan karakter peserta didik.',['Menegur guru di depan rekan sejawat','Berdiskusi dengan guru, memberi umpan balik berbasis data observasi, lalu menyepakati rencana perbaikan','Meminta kepala sekolah mengganti guru tersebut','Membiarkan karena RPP hanya administrasi'],'B','Supervisi akademik bersifat pembinaan: umpan balik berbasis data dan tindak lanjut bersama.'],
@@ -121,14 +121,15 @@ ${S.idx<S.ids.length-1?'<button class="p" onclick="go(1)">Berikutnya</button>':'
 <p class="mu">Terjawab ${Object.keys(S.ans).length} dari ${S.ids.length}</p><button class="p" style="width:100%" onclick="finish(true)">Kumpulkan Jawaban</button></div></div>`;
  const tick=()=>{const r=Math.round((S.end-Date.now())/1000);const t=$('#tm');if(t)t.textContent=fmt(r);if(r<=0)finish(false)};tick();timer=setInterval(tick,1000)}
 
-const pick=o=>{S.ans[S.ids[S.idx]]=o;sess();render()};
-const flag=()=>{const id=S.ids[S.idx];S.fl[id]=!S.fl[id];sess();render()};
+const keep=f=>{const y=scrollY;f();scrollTo(0,y)};
+const pick=o=>keep(()=>{S.ans[S.ids[S.idx]]=o;sess();render()});
+const flag=()=>keep(()=>{const id=S.ids[S.idx];S.fl[id]=!S.fl[id];sess();render()});
 const go=d=>{S.idx=Math.min(S.ids.length-1,Math.max(0,S.idx+d));sess();render()};
 
 function finish(ask){const un=S.ids.length-Object.keys(S.ans).length;
  if(ask&&!confirm(un?`Masih ada ${un} soal belum dijawab. Kumpulkan sekarang?`:'Kumpulkan jawaban sekarang?'))return;
  const st={};G.forEach(g=>st[g]={t:0,c:0});let c=0,w=0,u=0;
- S.ids.forEach(id=>{const q=db.q.find(x=>x.id===id);if(!q)return;const s=st[q.g];s.t++;const a=S.ans[id];if(!a)u++;else if(a===q.ans){c++;s.c++}else w++});
+ S.ids.forEach(id=>{const q=db.q.find(x=>x.id===id);if(!q)return;const s=st[q.g];if(!s)return;s.t++;const a=S.ans[id];if(!a)u++;else if(a===q.ans){c++;s.c++}else w++});
  const W={Teknis:db.set.wT,Manajerial:db.set.wM,'Sosial Kultural':db.set.wS};let tw=0,sum=0;const sc={};
  G.forEach(g=>{sc[g]=st[g].t?Math.round(st[g].c/st[g].t*1000)/10:null;if(st[g].t){tw+=W[g];sum+=W[g]*st[g].c/st[g].t}});
  const fin=tw?Math.round(sum/tw*1000)/10:0;
@@ -148,7 +149,7 @@ function admin(a){
  <div class="row"><button class="p" onclick="alogin()">${db.pass?'Masuk':'Tetapkan & Masuk'}</button><button onclick="view='home';render()">Kembali</button></div></div></div>`;return}
  const tabs=['hasil','soal','pengaturan','cadangan'];let body='';
  if(tab==='hasil')body=`<div class="sc"><table><tr><th>Peserta</th><th>No</th><th>Skor</th><th>Kategori</th><th>Waktu</th></tr>${db.res.map(r=>`<tr><td>${esc(r.p.n)}</td><td>${esc(r.p.no)}</td><td>${r.fin}</td><td>${r.cat}</td><td>${new Date(r.at).toLocaleString('id-ID')}</td></tr>`).join('')||'<tr><td colspan=5 class="mu">Belum ada hasil.</td></tr>'}</table></div><br><button onclick="csv()">Ekspor CSV</button> <button class="d" onclick="if(confirm('Hapus semua hasil?')){db.res=[];persist();render()}">Hapus hasil</button>`;
- if(tab==='soal')body=`<h2>Impor dari Word (.docx)</h2><p class="mu">Format yang dibaca: butir "Soal N." dengan opsi A sampai D, tabel Kunci Jawaban (No, Kunci, Kelompok, Kompetensi, Tingkat), dan bagian Pembahasan, seperti Paket A. Satu berkas boleh berisi beberapa paket jika tiap paket diawali judul "Paket A", "Paket B", dst. Kunci juga bisa ditulis "Kunci: B" di bawah tiap soal.</p><select id="im"><option value="add">Tambahkan ke bank soal</option><option value="rep">Ganti seluruh bank soal</option></select><select id="ipk"><option value="">Masukkan ke paket: sesuai judul berkas / tanya saya</option>${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</select><input type="file" accept=".docx" onchange="impw(this.files[0])"><div id="imr" class="mu"></div><hr style="border:0;border-top:1px solid var(--bd);margin:18px 0"><h2>Tambah soal</h2><select id="qg">${G.map(g=>`<option>${g}</option>`).join('')}</select><input id="qs" placeholder="Subkompetensi"><input id="qp" list="pkl" placeholder="Paket (pilih atau ketik paket baru)"><datalist id="pkl">${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</datalist><select id="ql"><option value="">Tingkat kesulitan (opsional)</option><option>Mudah</option><option>Sedang</option><option>Sulit</option></select><textarea id="qt" rows="3" placeholder="Narasi kasus dan pertanyaan"></textarea>
+ if(tab==='soal')body=`<h2>Impor dari Word (.docx)</h2><p class="mu">Format yang dibaca: butir "Soal N." dengan opsi A sampai D, tabel Kunci Jawaban (No, Kunci, Kelompok, Kompetensi, Tingkat), dan bagian Pembahasan, seperti Paket A. Satu berkas boleh berisi beberapa paket jika tiap paket diawali judul "Paket A", "Paket B", dst. Kunci juga bisa ditulis "Kunci: B" di bawah tiap soal.</p><select id="im"><option value="add">Tambahkan ke bank soal</option><option value="rep">Ganti seluruh bank soal</option></select><select id="ipk"><option value="">Masukkan ke paket: sesuai judul berkas / tanya saya</option>${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</select><input type="file" accept=".docx" onchange="impw(this.files[0]).finally(()=>{this.value=''})"><div id="imr" class="mu"></div><hr style="border:0;border-top:1px solid var(--bd);margin:18px 0"><h2>Tambah soal</h2><select id="qg">${G.map(g=>`<option>${g}</option>`).join('')}</select><input id="qs" placeholder="Subkompetensi"><input id="qp" list="pkl" placeholder="Paket (pilih atau ketik paket baru)"><datalist id="pkl">${pks().map(p=>`<option>${esc(p)}</option>`).join('')}</datalist><select id="ql"><option value="">Tingkat kesulitan (opsional)</option><option>Mudah</option><option>Sedang</option><option>Sulit</option></select><textarea id="qt" rows="3" placeholder="Narasi kasus dan pertanyaan"></textarea>
  ${'ABCD'.split('').map(l=>`<input id="o${l}" placeholder="Opsi ${l}">`).join('')}<select id="qa"><option>A</option><option>B</option><option>C</option><option>D</option></select><textarea id="qe" rows="2" placeholder="Pembahasan"></textarea><button class="p" onclick="addq()">Simpan soal</button>
  <h2 style="margin-top:20px">Bank soal (${db.q.length})</h2><p class="mu">${pks().map(p=>esc(p)+': '+db.q.filter(q=>q.pk===p).length).join(' · ')||'Belum ada paket'}</p><div class="sc"><table>${db.q.map(q=>`<tr><td>${esc(q.g)}</td><td>${esc(q.pk||'-')} · ${esc(q.lv||'-')}</td><td>${esc(q.text.slice(0,60))}…</td><td>${q.ans}</td><td><button class="d" onclick="delq('${q.id}')">Hapus</button></td></tr>`).join('')}</table></div>`;
  if(tab==='pengaturan'){const s=db.set;body=`<label>Durasi (menit)<input id="s1" type="number" value="${s.dur}"></label><label>Jumlah soal per ujian<input id="s2" type="number" value="${s.n}"></label>
@@ -159,19 +160,26 @@ function admin(a){
  a.innerHTML=`<div class="w"><div class="row sp"><h1>Konsol Admin</h1><div class="row"><button onclick="adm=false;view='home';render()">Keluar</button></div></div>
  <div class="row" style="margin-bottom:12px">${tabs.map(t=>`<button class="${t===tab?'p':''}" onclick="tab='${t}';render()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><div class="card">${body}</div></div>`}
 
-function alogin(){const p=$('#pw').value;if(!db.pass){if(p.length<8)return alert('Minimal 8 karakter.');db.pass=btoa(unescape(encodeURIComponent(p)));persist();adm=true}
- else if(btoa(unescape(encodeURIComponent(p)))===db.pass)adm=true;else return alert('Password salah.');render()}
+async function hp(p){if(!(window.crypto&&crypto.subtle))return btoa(unescape(encodeURIComponent(p)));const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cat-ukpj:'+p));return 'h1:'+[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function alogin(){const p=$('#pw').value;
+ if(!db.pass){if(p.length<8)return alert('Minimal 8 karakter.');db.pass=await hp(p);persist();adm=true}
+ else{const h=db.pass.startsWith('h1:');if(h?(await hp(p))===db.pass:btoa(unescape(encodeURIComponent(p)))===db.pass){adm=true;if(!h){db.pass=await hp(p);persist()}}else return alert('Password salah.')}
+ render()}
 const h2t=h=>h.replace(/<br\s*\/?>/g,'\n').replace(/<\/(p|td|th|tr|li|h\d)>/g,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
-function numLists(html){const d=new DOMParser().parseFromString(html,'text/html');
- d.querySelectorAll('ol').forEach(ol=>{let dep=0,p=ol.parentElement;while(p){if(p.tagName==='OL')dep++;p=p.parentElement}let i=1;
-  [...ol.children].forEach(li=>{if(li.tagName!=='LI')return;const f=li.firstElementChild&&li.firstElementChild.tagName==='P'?li.firstElementChild:li;
-   if(!/^\s*(\(?[A-Ea-e]|\d+)[.)]\s/.test(li.textContent))f.insertBefore(d.createTextNode((dep?String.fromCharCode(64+Math.min(i,26)):i)+'. '),f.firstChild);i++})});
+function numLists(html){const d=new DOMParser().parseFromString(html,'text/html');let cnt=0;
+ d.body.querySelectorAll('ol,p,h1,h2,h3,h4,h5,h6').forEach(el=>{
+  if(el.tagName!=='OL'){if(!el.closest('ol')&&/^\s*(SOAL\s+)?PAKET\s+[A-Z]\b/i.test(el.textContent))cnt=0;return}
+  let dep=0,p=el.parentElement;while(p){if(p.tagName==='OL')dep++;p=p.parentElement}
+  let i=dep?1:cnt+1;
+  [...el.children].forEach(li=>{if(li.tagName!=='LI')return;const f=li.firstElementChild&&li.firstElementChild.tagName==='P'?li.firstElementChild:li;
+   if(!/^\s*(\(?[A-Ea-e]|\d+)[.)]\s/.test(li.textContent))f.insertBefore(d.createTextNode((dep?String.fromCharCode(64+Math.min(i,26)):i)+'. '),f.firstChild);i++});
+  if(!dep)cnt=i-1});
  return d.body.innerHTML}
 function parseDocx(text){
  const L=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).flatMap(l=>/^A[.)]\s.*\sB[.)]\s/.test(l)?l.replace(/\s+([B-E])[.)]\s+/g,'\n$1. ').split('\n'):[l]);
  const idx=(re,from=0)=>{for(let i=from;i<L.length;i++)if(re.test(L[i]))return i;return -1};
  const kS=idx(/^(?:[\dIVXA-Z]{1,4}[.)]\s*)?Kunci\s+Jawaban/i),eS=idx(/^(?:[\dIVX]{1,4}[.)]\s*)?Pembahasan(?:\s+(?:Soal|Jawaban))?\s*$/i),lS=idx(/^(\d+\.\s*)?Lembar Jawaban/i),kiS=idx(/^(\d+\.\s*)?Kisi[- ]?Kisi/i);
- const qE=[lS,kS].filter(x=>x>0).sort((a,b)=>a-b)[0]??L.length;
+ const fa=idx(/^\(?[Aa][.)]\s/),qE=[lS,kS,kiS].filter(x=>fa>=0&&x>fa).sort((a,b)=>a-b)[0]??L.length;
  const qs=[];let cur=null,lo=null,m;
  for(const l of L.slice(0,qE)){
   if((m=l.match(/^(?:Soal\s*)?(\d+)\s*[.)]\s*(.*)/i))&&(!cur||Object.keys(cur.opts).length>=2||+m[1]===cur.n+1||+m[1]===1)){cur={n:+m[1],text:m[2],opts:{}};lo=null;qs.push(cur)}
@@ -193,22 +201,26 @@ function parseDocx(text){
    const cg=cells.length&&/^C[1-6]$/i.test(cells[cells.length-1])?cells.pop().toUpperCase():'';
    kisi[+L[i]]={g:L[i+1],c:cells[0]||'',mt:cells[1]||'',cg}}}
  const ex={};let en=null;
- if(eS>=0)for(const l of L.slice(eS+1)){if(m=l.match(/^Soal\s+(\d+)\s*\(([A-E])\)\.?\s*(.*)/i)){en=+m[1];ex[en]=m[3]}else if(en&&!/^Catatan:/.test(l))ex[en]+=' '+l}
+ if(eS>=0)for(const l of L.slice(eS+1)){if(m=l.match(/^Soal\s+(\d+)\s*\(([A-E])\)\.?\s*(.*)/i)){en=+m[1];ex[en]=m[3]}else if(/^Catatan/i.test(l))break;else if(en)ex[en]+=' '+l}
+ const vq=qs.filter(q=>Object.keys(q.opts).length),kn=Object.keys(key).map(Number).sort((a,b)=>a-b);
+ if(kn.length&&vq.length===kn.length&&vq.some(q=>!(q.n in key)&&!q.k))vq.forEach((q,i)=>q.n=kn[i]);
  const grp=g=>/manajer/i.test(g)?'Manajerial':/sosial/i.test(g)?'Sosial Kultural':'Teknis';
- const lvOf=c=>/^C[12]$/.test(c)?'Mudah':c==='C3'?'Sedang':/^C[456]$/.test(c)?'Sulit':'';
+ const nlv=v=>{v=v||'';return /mudah|rendah|lots|^c[12]$/i.test(v)?'Mudah':/sedang|menengah|mots|^c3$/i.test(v)?'Sedang':/sulit|susah|tinggi|hots|^c[456]$/i.test(v)?'Sulit':''};
+const lvOf=c=>/^C[12]$/.test(c)?'Mudah':c==='C3'?'Sedang':/^C[456]$/.test(c)?'Sulit':'';
  const items=[],warn=[];let found=0;
  qs.forEach(q=>{if(!Object.keys(q.opts).length)return;found++;const k=q.k?{...(key[q.n]||{}),a:q.k}:key[q.n],ki=kisi[q.n]||{};
   if(!['A','B','C','D'].every(x=>q.opts[x]))return warn.push('Soal '+q.n+': opsi A-D tidak lengkap');
   if(!k)return warn.push('Soal '+q.n+': kunci jawaban tidak ditemukan');
   if(!/^[A-D]$/.test(k.a))return warn.push('Soal '+q.n+': kunci '+k.a+' tidak didukung (hanya A-D)');
   const g=grp(k.g||ki.g||''),sub=k.c||[ki.c,ki.mt].filter(Boolean).join(' – ')||'-';
-  items.push({g,sub,text:q.text,opts:['A','B','C','D'].map(x=>q.opts[x]),ans:k.a,exp:q.ex||ex[q.n]||k.r||'-',lv:k.lv||lvOf(ki.cg)})});
+  items.push({g,sub,text:q.text,opts:['A','B','C','D'].map(x=>q.opts[x]),ans:k.a,exp:q.ex||ex[q.n]||k.r||'-',lv:nlv(k.lv)||lvOf(ki.cg)})});
  return{items,warn,found};
 }
 function parseMulti(text){const L=text.split(/\r?\n/),hs=[];
- L.forEach((l,i)=>{const m=l.trim().match(/^(?:SOAL\s+)?PAKET\s+([A-Z])\s*$/i);if(m)hs.push([i,'Paket '+m[1].toUpperCase()])});
+ L.forEach((l,i)=>{const m=l.trim().match(/^(?:SOAL\s+)?PAKET\s+([A-Z])(?:\s*[:\-–—].*)?$/i);if(m)hs.push([i,'Paket '+m[1].toUpperCase()])});
  if(new Set(hs.map(h=>h[1])).size<2)return[{pk:hs[0]?hs[0][1]:'',...parseDocx(text)}];
- return hs.map((h,k)=>({pk:h[1],...parseDocx(L.slice(h[0],hs[k+1]?hs[k+1][0]:L.length).join('\n'))}))}
+ const by={};hs.forEach((h,k)=>{(by[h[1]]=by[h[1]]||[]).push(L.slice(h[0],hs[k+1]?hs[k+1][0]:L.length).join('\n'))});
+ return Object.keys(by).map(pk=>({pk,...parseDocx(by[pk].join('\n'))}))}
 async function impw(f){const o=$('#imr');if(!f)return;
  if(!window.mammoth){o.textContent='Pustaka pembaca Word gagal dimuat. Periksa koneksi internet.';return}
  try{const r=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});const parts=parseMulti(h2t(numLists(r.value)));
@@ -219,6 +231,7 @@ async function impw(f){const o=$('#imr');if(!f)return;
   o.innerHTML=found+' butir terdeteksi, '+items.length+' valid.'+(warn.length?'<br>Dilewati:<br>'+warn.map(esc).join('<br>'):'');
   if(!items.length)return;
   const rep=$('#im').value==='rep';
+  if(!rep){const seen=new Set(db.q.map(q=>(q.pk||'')+'|'+q.text));let dup=0;for(let k=items.length-1;k>=0;k--)if(seen.has(items[k].pk+'|'+items[k].text)){items.splice(k,1);dup++}if(dup)warn.push(dup+' soal duplikat dilewati');if(!items.length){o.innerHTML+='<br>Semua soal sudah ada di bank soal.';return}}
   if(!confirm(items.length+' dari '+found+' butir terbaca ('+G.map(g=>g+' '+items.filter(i=>i.g===g).length).join(', ')+'). '+(rep?'Bank soal lama akan DIGANTI.':'Soal ditambahkan ke bank soal.')+(warn.length?' Dilewati: '+warn.length+' soal.':'')+' Lanjutkan?'))return;
   db.q=rep?items:db.q.concat(items);persist();const w=warn.slice(0,15).join('\n');render();alert(items.length+' soal berhasil diimpor.'+(w?'\n'+w:''));
  }catch(e){o.textContent='Gagal membaca berkas Word: '+(e&&e.message||e)}}
@@ -229,9 +242,9 @@ function delq(id){if(confirm('Hapus soal ini?')){db.q=db.q.filter(q=>q.id!==id);
 function sets(){const n=i=>Math.max(0,+$('#s'+i).value||0);db.set={dur:n(1)||120,n:n(2)||50,wT:n(3),wM:n(4),wS:n(5),exp:$('#s6').checked,shuf:$('#s7').checked};persist();alert('Tersimpan.')}
 function dl(name,txt,type){const u=URL.createObjectURL(new Blob([txt],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function csv(){const rows=[['Nama','Nomor','Instansi','Benar','Salah','Kosong','Teknis','Manajerial','Sosial Kultural','Skor','Kategori','Waktu']].concat(db.res.map(r=>[r.p.n,r.p.no,r.p.i,r.c,r.w,r.u,r.sc.Teknis,r.sc.Manajerial,r.sc['Sosial Kultural'],r.fin,r.cat,r.at]));
- dl('hasil-ujian.csv',rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv')}
+ dl('hasil-ujian.csv','\ufeff'+rows.map(r=>r.map(v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(',')).join('\n'),'text/csv')}
 function bak(){dl('cadangan-cat.json',JSON.stringify(db),'application/json')}
-function rest(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.q)||!d.set)throw 0;db=d;persist();alert('Data dipulihkan.');render()}catch(e){alert('Berkas cadangan tidak valid.')}};r.readAsText(f)}
+function rest(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.q)||!d.set)throw 0;db={q:d.q,res:Array.isArray(d.res)?d.res:[],set:Object.assign({dur:120,n:50,wT:70,wM:25,wS:5,exp:true,shuf:true},d.set),pass:d.pass||'',bi:d.bi};mig();persist();alert('Data dipulihkan.');render()}catch(e){alert('Berkas cadangan tidak valid.')}};r.readAsText(f)}
 render();
 </script>
 </body>
